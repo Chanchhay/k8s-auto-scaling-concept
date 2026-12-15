@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami-app
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: whoami-app
+  template:
+    metadata:
+      labels:
+        app: whoami-app
+    spec:
+      containers:
+      - name: whoami
+        image: traefik/whoami
+        args: ["--port=8080"]
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami-app
+  namespace: default
+spec:
+  selector:
+    app: whoami-app
+  ports:
+  - port: 80
+    targetPort: 8080
+---
+apiVersion: http.keda.sh/v1alpha1
+kind: HTTPScaledObject
+metadata:
+  name: whoami-httpscaledobject
+  namespace: default
+spec:
+  hosts:
+    - whoami.local
+  scaleTargetRef:
+    name: whoami-app
+    kind: Deployment
+    apiVersion: apps/v1
+    service: whoami-app
+    port: 80
+  replicas:
+    min: 1
+    max: 6
+  scalingMetric:
+    requestRate:
+      targetValue: 5
+      window: 1m
+      granularity: 1s
